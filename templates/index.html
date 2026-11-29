@@ -59,6 +59,8 @@
   .pdf-btn:hover{border-color:var(--accent);color:var(--accent-ink);}
   .pdf-btn[hidden], .pdf-btns[hidden]{display:none;}
   .pdf-btns{display:inline-flex;gap:8px;}
+  /* hidden for now (owner, 2026-11-29): The Talk, Quick PDF, Full PDF, New report. Only Nani's Notes and Take snapshot show. */
+  [data-set-view="inspector"], #pdf-quick, #pdf-full, #new-btn{display:none !important;}
   .sec-meta{display:none;font-size:0.74rem;font-weight:500;min-width:0;}
 
   /* ---- run panel ---- */
