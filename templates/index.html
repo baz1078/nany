@@ -540,12 +540,24 @@ function drawPicture(){
   paintPicture(ctx, true);
   return c;
 }
+// iPhones and iPads can refuse both sharing and downloading without saying a word, so there the
+// picture is put on screen to press and hold. Needs no permission, and works inside other sites too.
+const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function showPicture(src){
+  const wrap = document.createElement('div');
+  wrap.setAttribute('style', 'position:fixed;inset:0;z-index:9999;background:rgba(10,15,28,.92);overflow:auto;-webkit-overflow-scrolling:touch;padding:14px;text-align:center');
+  wrap.innerHTML = '<div style="position:sticky;top:0;display:flex;gap:10px;align-items:center;justify-content:space-between;background:#fff;border-radius:10px;padding:10px 12px;margin:0 auto 12px;max-width:540px;font:600 15px Inter,Arial,sans-serif;color:#16233D;text-align:left"><span>Press and hold the picture to save or share it.</span><button type="button" style="border:0;border-radius:8px;background:#16233D;color:#fff;font:600 15px Inter,Arial,sans-serif;padding:10px 16px">Close</button></div><img alt="Your Nani snapshot" style="display:block;width:100%;max-width:540px;margin:0 auto;border-radius:10px;-webkit-touch-callout:default">';
+  wrap.querySelector('img').src = src;
+  wrap.querySelector('button').addEventListener('click', () => wrap.remove());
+  document.body.appendChild(wrap);
+}
 async function savePicture(){
-  if(!LAST || !LAST.flagged.length) return;
+  if(!LAST || !LAST.flagged.length){ alert('Nothing to picture on this one.'); return; }
   const btn = document.getElementById('pic-btn'), label = btn.textContent;
   btn.disabled = true; btn.textContent = 'Taking snapshot...';
   try{
     try{ await Promise.all(['400 46px Lato', '900 40px Lato', '30px Lato', '30px Inter', '800 64px Montserrat'].map(f => document.fonts.load(f))); }catch(e){}
+    if(IS_IOS){ showPicture(drawPicture().toDataURL('image/png')); return; }
     const blob = await new Promise(res => drawPicture().toBlob(res, 'image/png'));
     const name = 'nani-' + ((LAST.address || 'report').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'report') + '.png';
     const file = new File([blob], name, {type: 'image/png'});

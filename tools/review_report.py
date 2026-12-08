@@ -616,7 +616,8 @@ def find_missing_locations(text):
         text_of_entry = " ".join(body)
         # "throughout the property", "multiple areas": no single place to point to, so no location is needed
         if (chapter in ("Interior", "Exterior", "Bathroom") and not _LOC_RE.search(text_of_entry)
-                and not _EVERYWHERE_RE.search(text_of_entry)):
+                and not _EVERYWHERE_RE.search(text_of_entry)
+                and "thermal" not in name_line.split(":")[0].lower()):  # a thermal image has no place to name
             name = re.split(r"\s*:", name_line, maxsplit=1)[0].replace("⠀", "").strip()
             anchor = _first_anchor(lines[j]) if j < len(lines) and _anchor_or_media(lines[j]) else None
             missing.setdefault(chapter, []).append((name, anchor))
@@ -634,7 +635,7 @@ def find_missing_locations(text):
 
 
 # Method and Icons & Legends moved to Missed opportunities (owner, 2026-11-26); see find_missed_opportunities.
-_PAGE_CHECKS = [("The Elements", r"element"), ("Disclaimer", r"disclaimer"), ("Contract", r"agreement|contract")]
+_PAGE_CHECKS = [("The Elements", r"element"), ("Disclaimer", r"disclaimer")]
 _WEATHER_RE = re.compile(r"\b(?:sunny|cloud\w*|overcast|rain\w*|shower\w*|snow\w*|sleet|fog\w*|mist\w*|wind\w*|storm\w*"
                          r"|thunder\w*|clear|hail|drizzle|haze)\b", re.IGNORECASE)
 _TEMP_RE = re.compile(r"[-+]?\d{1,3}\s*(?:[°º]\s*[CcFf]?|[CcFf]\b)")
@@ -770,8 +771,7 @@ def find_missing_pages(text):
     lines = []
     labels = _menu_labels(text)
     if "The Cover" in labels and len(labels) >= 6:
-        # A contract is sometimes left out on purpose, so it reads "Not present" (a heads-up, not a correction)
-        lines += [_line(name, "Not present" if name == "Contract" else "Missing page") for name, pat in _PAGE_CHECKS
+        lines += [_line(name, "Missing page") for name, pat in _PAGE_CHECKS
                   if not any(re.search(pat, l, re.IGNORECASE) for l in labels)]
     temp_page = _elements_without_temperature(text)
     if temp_page:
@@ -816,6 +816,9 @@ def find_missed_opportunities(text):
             out.append({"item": "Method page"})
         if not any(re.search(r"legend", l, re.IGNORECASE) for l in labels):
             out.append({"item": "Icons & Legends"})
+        # Some inspectors leave the contract out on purpose (inspector feedback, 2026-12-08)
+        if not any(re.search(r"agreement|contract", l, re.IGNORECASE) for l in labels):
+            out.append({"item": "Contract page"})
     return out  # a stock Blackbox photo is a correction now (find_missing_pages), no longer an idea
 
 
@@ -917,6 +920,24 @@ def _insurance_not_blank(item, blank_labels):
     # "bare n/a" is no longer a reason to flag a field (owner, 2026-11-26): only real blanks keep the finding
     issue_blanks = re.sub(r"\bbare\b|['\"]?\bn/a\b['\"]?", "", issue)
     return not (any(lbl and lbl in issue for lbl in blank_labels) or _BLANK_WORDS_RE.search(issue_blanks))
+
+
+_GAP_LINE_RE = re.compile(r"^(?:missing|not|absent|omitted|left out)\b[^.]{0,20}\bsummary\b", re.IGNORECASE)
+
+
+def _drop_summary_gap_lines(findings):
+    """The same rule as _summary_gap, applied to the finished short lines: the model words these many ways
+    and some get past the check on its sentence (seen 2026-12-08). Code-made lines (Blackbox) are kept."""
+    out = []
+    for f in findings:
+        if f.get("source") != "code" and f.get("lines"):
+            lines = [l for l in f["lines"] if not _GAP_LINE_RE.search(l.get("what") or "")]
+            if not lines:
+                continue
+            if len(lines) != len(f["lines"]):
+                _set_lines(f, lines)
+        out.append(f)
+    return out
 
 
 def _two_cover_dates(item):
@@ -1098,6 +1119,7 @@ def review_report(url):
     result["findings"] = kept + shown_code + extra
     result["also_noticed"] = _drop_out_of_scope(_drop_code_duplicates(result["also_noticed"], code_items), text, blanks)
     apply_voice(result, client, insurance_blanks=blanks)
+    result["findings"] = _drop_summary_gap_lines(result["findings"])
     result["report_hash"] = hashlib.md5(text.encode("utf-8")).hexdigest()[:12]
     result["anchor_hashes"] = anchor_hashes(text)
     result["inspector"] = extract_inspector(text)  # for the admin run log only; app.py strips it from the response
