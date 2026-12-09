@@ -294,6 +294,7 @@
 
   <div class="saved-note" id="saved-note" hidden></div>
 
+  <div class="rules" id="rules" hidden></div>
   <div class="results" id="results">
     <div class="lead-card">
       <div class="lead-top">
@@ -333,6 +334,7 @@
   </div>
 </div>
 
+<script src="/static/house-rules.js?v=1"></script>
 <script>
 const app = document.getElementById('app');
 const urlInput = document.getElementById('url-input');
@@ -388,6 +390,7 @@ async function runReview(){
   runError.classList.remove('visible');
   results.classList.remove('visible');
   runStatus.classList.add('visible');
+  if(window.houseRules) houseRules.start();
   document.body.classList.add('has-run');
   let step = 0;
   runStatusText.textContent = STATUS_MESSAGES[0];
@@ -414,6 +417,7 @@ async function runReview(){
   }finally{
     clearInterval(cycle);
     runStatus.classList.remove('visible');
+    if(window.houseRules) houseRules.stop();
     runBtn.disabled = false;
   }
 }
