@@ -133,6 +133,8 @@
   .sec-list .pg{flex:none;font-size:0.8rem;font-weight:500;color:var(--ink-muted);white-space:nowrap;}
   .top-say{margin-top:12px;font-family:'Lato',var(--font-body);font-size:1.2rem;line-height:1.35;color:var(--ink);}
   .top-say:empty{display:none;}
+  .state-card{display:block;margin:16px 0;padding:14px 16px;background:#fff;border-radius:12px;font-family:'Lato',var(--font-body);font-weight:900;color:var(--ink);text-decoration:none;}
+  .state-card[hidden]{display:none;}
   .sec:not(.open) .sec-list{display:none;}
 
   .hero{position:relative;width:100vw;margin-left:calc(50% - 50vw);margin-top:8px;}
@@ -328,6 +330,7 @@
 
     <div class="sections" id="sections"></div>
 
+    <a class="state-card" id="ky-card" href="https://www.inspectagram.io/academy/state-cards#ky" target="_blank" rel="noopener" hidden>Kentucky report requirements &rarr;</a>
     <div class="disclaimer">
       <p><b>DISCLAIMER:</b> Nani promotes clean, professional inspection reports and best practices. It checks for completeness and consistency — it does not review for professional judgment calls or speculative assessments.</p>
     </div>
@@ -432,7 +435,7 @@ const AREA_LABEL = {
   cover:'Cover', agreement:'Agreement', roof:'Roof', exterior:'Exterior', attic:'Attic',
   interior:'Interior', kitchen:'Kitchen', laundry:'Laundry', bathroom:'Bathroom',
   mechanical:'Mechanical', insurance:'Insurance', summary:'Summary', report:'Missing items', other:'Other',
-  opportunities:'Missed opportunities'
+  opportunities:'Missed opportunities', kentucky:'Kentucky'
 };
 const OPP_NOTE = 'Ideas, not mistakes. Nothing here needs fixing.';
 // One level on the page: every finding is red ("Fix it!"). The Attention / Immediate split is gone.
@@ -606,6 +609,7 @@ function render(data){
   // "Fix it!" and its line only make sense when something was found
   document.getElementById('chips').style.display = flagged.length ? '' : 'none';
   document.getElementById('meta-sub').style.display = flagged.length ? '' : 'none';
+  document.getElementById('ky-card').hidden = !/,\s*(KY|Kentucky)\b|\b(KY|Kentucky)\.?\s+\d{5}\b/i.test(data.property_address || '');
   document.getElementById('top-say').textContent = data.report_comment ? '"' + data.report_comment + '"' : '';
   // Missed opportunities come last, in their own slate section: ideas, not mistakes, so they are never counted.
   const oppLines = (data.opportunities || []).map(o => ({text: o.item, anchor: o.anchor, page: o.page, sev: 'opp'}));

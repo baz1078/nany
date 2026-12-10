@@ -822,6 +822,46 @@ def find_missed_opportunities(text):
     return out  # a stock Blackbox photo is a correction now (find_missing_pages), no longer an idea
 
 
+# Kentucky requirements (owner, 2026-12-09), applied only when the property is in Kentucky.
+# 831 KAR 2:030: the report states the Standards of Practice followed, says environmental hazards are not
+# covered, and the inspector's license number follows their signature. KRS 411.278: the client is given a
+# right-to-cure notice with the contract. That one may live outside the report, so it is only a reminder.
+_KY_RE = re.compile(r",\s*(?:KY|Kentucky)\b|\b(?:KY|Kentucky)\.?\s+\d{5}\b", re.IGNORECASE)
+_SOP_BODY = r"(?:InterNACHI|NACHI|ASHI\b|American Society of Home Inspectors|International Association of Certified|CCPIA)"
+_SOP_WORDS = r"(?:Standards? of Practice|\bSOPs?\b)"
+_SOP_NAMED_RE = re.compile(_SOP_BODY + r"[^.\n]{0,60}?" + _SOP_WORDS + "|" + _SOP_WORDS + r"[^.\n]{0,60}?" + _SOP_BODY
+                           + r"|nachi\.org/sop|homeinspector\.org", re.IGNORECASE)
+_LICENSE_RE = re.compile(r"\blic(?:en[sc]e)?\b\.?[ \t]*(?:#|no\.?|number)?[ \t]*[:#]*[ \t]*([A-Za-z]{0,4}[-. ]?\d[\d.\-]{2,})",
+                         re.IGNORECASE)
+_HAZARDS_RE = re.compile(r"environmental\s+(?:hazards?|concerns?)", re.IGNORECASE)
+_CURE_RE = re.compile(r"right[\s-]+to[\s-]+(?:offer\s+to\s+)?cure|chapter\s+411|411\.278", re.IGNORECASE)
+
+
+def is_kentucky(address):
+    return bool(_KY_RE.search(address or ""))
+
+
+def find_kentucky_gaps(text, address):
+    """One 'Kentucky' finding listing what the state expects and the report does not show, or nothing."""
+    if not is_kentucky(address):
+        return []
+    lines = []
+    if not _SOP_NAMED_RE.search(text):
+        lines.append(_line("Standards of Practice", "Not named"))
+    numbers = [re.sub(r"\D", "", n) for n in _LICENSE_RE.findall(text)]
+    if not any(n not in ("123456", "000000") for n in numbers):  # 123456 is the template's example
+        lines.append(_line("License number", "Missing"))
+    if not _HAZARDS_RE.search(text):
+        lines.append(_line("Environmental hazards", "No statement that they are not covered"))
+    if not _CURE_RE.search(text):
+        lines.append(_line("Right to Cure", "Check your agreement has this notice"))
+    if not lines:
+        return []
+    return [_code_finding("kentucky", "Missing info", "medium", "Kentucky",
+                          "Kentucky requirements: " + ", ".join(l["item"] for l in lines) + ".", None,
+                          "Kentucky requires these.", "Add them to the report or agreement.", lines=lines)]
+
+
 def find_code_findings(text):
     """Findings that are pure pattern matches: built in code with fixed wording so they come out
     identical on every run and cost no model output tokens."""
@@ -1112,6 +1152,7 @@ def review_report(url):
     # link and always reads empty, so "Nothing written" there is a false alarm (owner, 2026-11-19).
     shown_code = [c for c in shown_code if not c["section"].startswith("The Summary — Additional Observations")]
     extra = find_missing_pages(text) + find_icon_note_findings(text)
+    extra += find_kentucky_gaps(text, result.get("property_address"))
     kept = _drop_out_of_scope(_drop_code_duplicates(result.get("findings", []), code_items), text, blanks)
     kept = [f for f in kept if not _icon_note_dupe(f)]
     if any("Sample contract" in l["what"] for f in extra for l in f["lines"]):
